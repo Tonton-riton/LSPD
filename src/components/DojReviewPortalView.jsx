@@ -119,6 +119,12 @@ export default function DojReviewPortalView({
   }, [filteredItems, selectedId]);
 
   useEffect(() => {
+    if (activeItem && selectedId !== activeItem.id) {
+      setSelectedId(activeItem.id);
+    }
+  }, [activeItem?.id, selectedId]);
+
+  useEffect(() => {
     if (activeItem) {
       setComment(activeItem.dojComment || "");
     } else {

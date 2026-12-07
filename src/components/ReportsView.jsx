@@ -46,7 +46,18 @@ export default function ReportsView({
 
   const [draft, setDraft] = useState(null);
   const draftDirtyRef = React.useRef(false);
+  const draftEditVersionRef = React.useRef(0);
   const lastReportIdRef = React.useRef(null);
+  const draftEditorRef = React.useRef(null);
+
+  const patchDraft = (updater) => {
+    draftDirtyRef.current = true;
+    draftEditVersionRef.current += 1;
+    setDraft(prev => {
+      if (!prev) return prev;
+      return typeof updater === "function" ? updater(prev) : { ...prev, ...updater };
+    });
+  };
 
   // Intervention detail helpers (for quick text regeneration)
   const [lieu, setLieu] = useState("Los Santos");
@@ -59,6 +70,13 @@ export default function ReportsView({
   const [circonstances, setCirconstances] = useState("");
 
   useEffect(() => {
+    if (reports.length === 0) return;
+    if (!activeReportId || !reports.some(r => r.id === activeReportId)) {
+      setActiveReportId(reports[0].id);
+    }
+  }, [reports, activeReportId, setActiveReportId]);
+
+  useEffect(() => {
     if (!activeReport) {
       setDraft(null);
       lastReportIdRef.current = null;
@@ -68,11 +86,19 @@ export default function ReportsView({
     const switchedReport = lastReportIdRef.current !== activeReport.id;
     lastReportIdRef.current = activeReport.id;
 
-    if (switchedReport || !draftDirtyRef.current) {
+    const isFocusedInEditor = Boolean(
+      typeof document !== "undefined" &&
+        draftEditorRef.current &&
+        document.activeElement &&
+        draftEditorRef.current.contains(document.activeElement) &&
+        ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName)
+    );
+
+    if (switchedReport || (!draftDirtyRef.current && !isFocusedInEditor)) {
       draftDirtyRef.current = false;
       setDraft({ ...activeReport });
     } else {
-      // L'agent est en train de taper : on fusionne uniquement les retours DOJ sans écraser sa saisie
+      // L'agent est en train de taper : on fusionne uniquement les retours DOJ sans écraser sa saisie ni déplacer le curseur
       setDraft(prev =>
         prev
           ? {
@@ -178,11 +204,16 @@ export default function ReportsView({
   const handlePersistDraft = async (overridePatch = {}) => {
     if (!draft) return;
     setSaving(true);
+    const versionAtSave = draftEditVersionRef.current;
     try {
       const payload = { ...draft, ...overridePatch };
       const saved = await onSaveReport(payload);
-      draftDirtyRef.current = false;
-      if (saved) setDraft(saved);
+      if (draftEditVersionRef.current === versionAtSave) {
+        draftDirtyRef.current = false;
+        if (saved) setDraft(saved);
+      } else if (saved) {
+        setDraft(prev => (prev ? { ...prev, id: saved.id, updatedAt: saved.updatedAt, dojStatus: saved.dojStatus } : saved));
+      }
     } finally {
       setSaving(false);
     }
@@ -214,7 +245,7 @@ export default function ReportsView({
       peineMinutes: draft.peineMinutes,
       rowsSnapshot: draft.rowsSnapshot || []
     });
-    setDraft(prev => ({ ...prev, templateId: tplId, reportText: regenerated }));
+    patchDraft(prev => ({ ...prev, templateId: tplId, reportText: regenerated }));
   };
 
   const handleCopy = (key, text) => {
@@ -472,7 +503,7 @@ export default function ReportsView({
 
         {/* RIGHT: REPORT EDITOR + DOJ STATUS + PRINT */}
         {draft ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div ref={draftEditorRef} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             {/* BANDEAU RETOUR / DÉCISION DOJ */}
             {draft.dojStatus && draft.dojStatus !== "draft" && (
               <div
@@ -597,7 +628,7 @@ export default function ReportsView({
                       value={draft.authorName || ""}
                       onChange={e => {
                         const v = e.target.value;
-                        setDraft(p => ({
+                        patchDraft(p => ({
                           ...p,
                           authorName: v,
                           reportText: syncSigningAgentInText(p.reportText, v)
@@ -614,7 +645,7 @@ export default function ReportsView({
                       type="text"
                       placeholder="Rempli automatiquement si validé DOJ"
                       value={draft.commandVisa || ""}
-                      onChange={e => setDraft(p => ({ ...p, commandVisa: e.target.value }))}
+                      onChange={e => patchDraft({ commandVisa: e.target.value })}
                     />
                   </div>
                   <div className="form-group" style={{ marginBottom: 0 }}>
@@ -622,7 +653,7 @@ export default function ReportsView({
                     <input
                       type="text"
                       value={draft.reportNumber || ""}
-                      onChange={e => setDraft(p => ({ ...p, reportNumber: e.target.value }))}
+                      onChange={e => patchDraft({ reportNumber: e.target.value })}
                     />
                   </div>
                 </div>
@@ -633,7 +664,7 @@ export default function ReportsView({
                     <input
                       type="text"
                       value={draft.prevenu || ""}
-                      onChange={e => setDraft(p => ({ ...p, prevenu: e.target.value }))}
+                      onChange={e => patchDraft({ prevenu: e.target.value })}
                     />
                   </div>
                   <div className="form-group">
@@ -641,7 +672,7 @@ export default function ReportsView({
                     <input
                       type="text"
                       value={draft.date || ""}
-                      onChange={e => setDraft(p => ({ ...p, date: e.target.value }))}
+                      onChange={e => patchDraft({ date: e.target.value })}
                     />
                   </div>
                   <div className="form-group">
@@ -649,7 +680,7 @@ export default function ReportsView({
                     <input
                       type="text"
                       value={draft.heure || ""}
-                      onChange={e => setDraft(p => ({ ...p, heure: e.target.value }))}
+                      onChange={e => patchDraft({ heure: e.target.value })}
                     />
                   </div>
                   <div className="form-group">
@@ -658,13 +689,13 @@ export default function ReportsView({
                       <input
                         type="number"
                         value={draft.amendeRetenue ?? 0}
-                        onChange={e => setDraft(p => ({ ...p, amendeRetenue: Number(e.target.value) || 0 }))}
+                        onChange={e => patchDraft({ amendeRetenue: Number(e.target.value) || 0 })}
                         title="Amende retenue ($)"
                       />
                       <input
                         type="number"
                         value={draft.peineMinutes ?? 0}
-                        onChange={e => setDraft(p => ({ ...p, peineMinutes: Number(e.target.value) || 0 }))}
+                        onChange={e => patchDraft({ peineMinutes: Number(e.target.value) || 0 })}
                         title="Peine prison (minutes)"
                       />
                     </div>
@@ -787,8 +818,7 @@ export default function ReportsView({
                   }}
                   value={draft.reportText || ""}
                   onChange={e => {
-                    draftDirtyRef.current = true;
-                    setDraft(p => ({ ...p, reportText: e.target.value }));
+                    patchDraft({ reportText: e.target.value });
                   }}
                 />
               </div>

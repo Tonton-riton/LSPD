@@ -145,35 +145,164 @@ export default function DojRequestsView({
     }
   });
 
-  const syncTimerRef = useRef(null);
-  const dirtyIdRef = useRef(null);
-  const dirtyUntilRef = useRef(0);
+  const [activeReqId, setActiveReqId] = useState(() => requests[0]?.id || null);
+
+  const requestsRef = useRef(requests);
+  requestsRef.current = requests;
+  const activeReqIdRef = useRef(activeReqId);
+  activeReqIdRef.current = activeReqId;
+  const isServerSyncedRef = useRef(isServerSynced);
+  isServerSyncedRef.current = isServerSynced;
+  const onSaveDojRequestRef = useRef(onSaveDojRequest);
+  onSaveDojRequestRef.current = onSaveDojRequest;
+  const editorWorkspaceRef = useRef(null);
+
+  // Suivi fin par dossier (sans timer fixe qui expire pendant la saisie)
+  const timersByIdRef = useRef(new Map());
+  const pendingPayloadByIdRef = useRef(new Map());
+  const localVersionByIdRef = useRef(new Map());
+  const syncedVersionByIdRef = useRef(new Map());
+  const inFlightByIdRef = useRef(new Map());
+  const lastSavedAtByIdRef = useRef(new Map());
+  const deletedIdsRef = useRef(new Set());
+
   const [savingToServer, setSavingToServer] = useState(false);
+  const [syncError, setSyncError] = useState(null);
+
+  const isEditorFocused = () => {
+    if (typeof document === "undefined") return false;
+    const el = document.activeElement;
+    if (!el || !editorWorkspaceRef.current) return false;
+    if (!editorWorkspaceRef.current.contains(el)) return false;
+    return el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.tagName === "SELECT";
+  };
 
   useEffect(() => {
     if (!isServerSynced) return;
+    const editorFocused = isEditorFocused();
+    const currentActiveId = activeReqIdRef.current;
+    const now = Date.now();
+    const serverIdSet = new Set(serverRequests.map(sr => sr.id));
+
+    for (const delId of Array.from(deletedIdsRef.current)) {
+      if (!serverIdSet.has(delId)) deletedIdsRef.current.delete(delId);
+    }
+
     setRequests(prev => {
-      const hasActiveLocalEdit = dirtyIdRef.current && Date.now() < dirtyUntilRef.current;
-      if (!hasActiveLocalEdit) return serverRequests;
       const localMap = new Map(prev.map(r => [r.id, r]));
-      return serverRequests.map(sr => {
-        if (sr.id !== dirtyIdRef.current) return sr;
+      const seenIds = new Set();
+      let changed = false;
+      const merged = [];
+
+      // 1. Conserver les demandes nouvellement créées localement tant que le serveur ne les renvoie pas encore
+      for (const local of prev) {
+        if (deletedIdsRef.current.has(local.id) || serverIdSet.has(local.id)) continue;
+        const localVer = localVersionByIdRef.current.get(local.id) || 0;
+        const syncedVer = syncedVersionByIdRef.current.get(local.id) || 0;
+        const inFlight = (inFlightByIdRef.current.get(local.id) || 0) > 0;
+        if (localVer > syncedVer || inFlight) {
+          merged.push(local);
+          seenIds.add(local.id);
+        }
+      }
+
+      // 2. Fusionner les demandes serveur sans JAMAIS écraser une saisie en cours ni déplacer le curseur
+      for (const sr of serverRequests) {
+        if (deletedIdsRef.current.has(sr.id) || seenIds.has(sr.id)) continue;
+        seenIds.add(sr.id);
         const local = localMap.get(sr.id);
-        if (!local) return sr;
-        return {
-          ...local,
-          status: sr.dojReviewerName ? sr.status : local.status,
-          dojReviewerName: sr.dojReviewerName,
-          dojReviewerRank: sr.dojReviewerRank,
-          dojComment: sr.dojComment,
-          dojReviewedAt: sr.dojReviewedAt,
-          commandVisa: sr.dojReviewerName && sr.status === "approved" ? sr.commandVisa : local.commandVisa
-        };
-      });
+        if (!local) {
+          merged.push(sr);
+          changed = true;
+          continue;
+        }
+
+        const localVer = localVersionByIdRef.current.get(sr.id) || 0;
+        const syncedVer = syncedVersionByIdRef.current.get(sr.id) || 0;
+        const hasUnsavedLocal = localVer > syncedVer;
+        const hasInFlight = (inFlightByIdRef.current.get(sr.id) || 0) > 0;
+        const recentlySaved = now - (lastSavedAtByIdRef.current.get(sr.id) || 0) < 6500;
+        const isActivelyEditing = editorFocused && sr.id === currentActiveId;
+
+        if (hasUnsavedLocal || hasInFlight || recentlySaved || isActivelyEditing) {
+          const dojChanged =
+            (sr.dojReviewerName || "") !== (local.dojReviewerName || "") ||
+            (sr.dojReviewerRank || "") !== (local.dojReviewerRank || "") ||
+            (sr.dojComment || "") !== (local.dojComment || "") ||
+            (sr.dojReviewedAt || "") !== (local.dojReviewedAt || "") ||
+            (Boolean(sr.dojReviewedAt) && sr.status !== local.status);
+
+          if (!dojChanged) {
+            merged.push(local);
+          } else {
+            changed = true;
+            merged.push({
+              ...local,
+              status: sr.dojReviewedAt ? sr.status : local.status,
+              dojReviewerName: sr.dojReviewerName,
+              dojReviewerRank: sr.dojReviewerRank,
+              dojComment: sr.dojComment,
+              dojReviewedAt: sr.dojReviewedAt,
+              commandVisa: sr.dojReviewerName && sr.status === "approved" ? sr.commandVisa : local.commandVisa
+            });
+          }
+        } else {
+          const sameContent =
+            sr.updatedAt === local.updatedAt &&
+            sr.reportText === local.reportText &&
+            sr.status === local.status &&
+            sr.dojComment === local.dojComment &&
+            sr.dojReviewedAt === local.dojReviewedAt &&
+            sr.commandVisa === local.commandVisa &&
+            (sr.exhibits?.length || 0) === (local.exhibits?.length || 0);
+          if (sameContent) {
+            merged.push(local);
+          } else {
+            changed = true;
+            merged.push(sr);
+          }
+        }
+      }
+
+      if (!changed && merged.length === prev.length) {
+        let sameOrder = true;
+        for (let i = 0; i < prev.length; i++) {
+          if (merged[i] !== prev[i]) {
+            sameOrder = false;
+            break;
+          }
+        }
+        if (sameOrder) return prev;
+      }
+
+      requestsRef.current = merged;
+      return merged;
     });
   }, [isServerSynced, serverRequests]);
 
-  const [activeReqId, setActiveReqId] = useState(() => requests[0]?.id || null);
+  // Verrouiller activeReqId dès qu'une demande est disponible pour éviter un changement involontaire de dossier
+  useEffect(() => {
+    if (requests.length === 0) return;
+    if (!activeReqId || !requests.some(r => r.id === activeReqId)) {
+      setActiveReqId(requests[0].id);
+    }
+  }, [requests, activeReqId]);
+
+  // Sauvegarder immédiatement toute modification en attente lorsqu'on quitte l'onglet
+  useEffect(() => {
+    return () => {
+      for (const [reqId, timer] of timersByIdRef.current.entries()) {
+        clearTimeout(timer);
+        const pending = pendingPayloadByIdRef.current.get(reqId);
+        if (pending && isServerSyncedRef.current && typeof onSaveDojRequestRef.current === "function") {
+          Promise.resolve(onSaveDojRequestRef.current(pending.item, { notify: false })).catch(() => {});
+        }
+      }
+      timersByIdRef.current.clear();
+      pendingPayloadByIdRef.current.clear();
+    };
+  }, []);
+
   const [subView, setSubView] = useState("dossiers"); // "templates" | "dossiers"
   const [templateGroupFilter, setTemplateGroupFilter] = useState("ALL");
   const [templateSearch, setTemplateSearch] = useState("");
@@ -209,24 +338,59 @@ export default function DojRequestsView({
     urgency: "critical"
   });
 
+  const persistOneToServer = (item, version, { immediate = false, notify = false } = {}) => {
+    if (!isServerSyncedRef.current || !item?.id || typeof onSaveDojRequestRef.current !== "function") return;
+    const reqId = item.id;
+    inFlightByIdRef.current.set(reqId, (inFlightByIdRef.current.get(reqId) || 0) + 1);
+    if (immediate) setSavingToServer(true);
+
+    Promise.resolve(onSaveDojRequestRef.current(item, { notify }))
+      .then(() => {
+        const prevSynced = syncedVersionByIdRef.current.get(reqId) || 0;
+        if (version > prevSynced) {
+          syncedVersionByIdRef.current.set(reqId, version);
+        }
+        lastSavedAtByIdRef.current.set(reqId, Date.now());
+        setSyncError(null);
+      })
+      .catch(err => {
+        setSyncError(err?.message || "Erreur de sauvegarde serveur : vos modifications locales sont conservées.");
+      })
+      .finally(() => {
+        const remaining = Math.max(0, (inFlightByIdRef.current.get(reqId) || 1) - 1);
+        inFlightByIdRef.current.set(reqId, remaining);
+        if (immediate) setSavingToServer(false);
+      });
+  };
+
   const saveRequests = (next, changedItem = null, immediateServerSave = false) => {
+    requestsRef.current = next;
     setRequests(next);
     if (isServerSynced && changedItem) {
-      dirtyIdRef.current = changedItem.id;
-      dirtyUntilRef.current = Date.now() + 2500;
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      const reqId = changedItem.id;
+      const nextVersion = (localVersionByIdRef.current.get(reqId) || 0) + 1;
+      localVersionByIdRef.current.set(reqId, nextVersion);
+
+      const existingTimer = timersByIdRef.current.get(reqId);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        timersByIdRef.current.delete(reqId);
+      }
+
       if (immediateServerSave) {
-        setSavingToServer(true);
-        Promise.resolve(onSaveDojRequest(changedItem)).finally(() => {
-          setSavingToServer(false);
-          dirtyUntilRef.current = 0;
-        });
+        pendingPayloadByIdRef.current.delete(reqId);
+        persistOneToServer(changedItem, nextVersion, { immediate: true, notify: true });
       } else {
-        syncTimerRef.current = setTimeout(() => {
-          Promise.resolve(onSaveDojRequest(changedItem)).finally(() => {
-            dirtyUntilRef.current = 0;
-          });
-        }, 650);
+        pendingPayloadByIdRef.current.set(reqId, { item: changedItem, version: nextVersion });
+        const timer = setTimeout(() => {
+          timersByIdRef.current.delete(reqId);
+          const pending = pendingPayloadByIdRef.current.get(reqId);
+          pendingPayloadByIdRef.current.delete(reqId);
+          if (pending) {
+            persistOneToServer(pending.item, pending.version, { immediate: false, notify: false });
+          }
+        }, 1200);
+        timersByIdRef.current.set(reqId, timer);
       }
       return;
     }
@@ -273,47 +437,25 @@ export default function DojRequestsView({
     });
   }, [requests, searchQuery, statusFilter]);
 
-  const handlePatchRequestById = (reqId, patch) => {
+  const handlePatchRequestById = (reqId, patch, immediate = false) => {
     if (!reqId) return;
     let updatedTarget = null;
-    setRequests(prev => {
-      const next = prev.map(r => {
-        if (r.id !== reqId) return r;
-        updatedTarget = { ...r, ...patch };
-        return updatedTarget;
-      });
-      if (!isServerSynced) {
-        try {
-          localStorage.setItem(STORAGE_DOJ_KEY, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
+    const next = requestsRef.current.map(r => {
+      if (r.id !== reqId) return r;
+      const merged = { ...r, ...patch };
+      if (patch.leadAgent !== undefined && patch.reportText === undefined && r.reportText) {
+        merged.reportText = syncSigningAgentInText(r.reportText, patch.leadAgent);
       }
-      return next;
+      updatedTarget = merged;
+      return merged;
     });
-    if (isServerSynced && updatedTarget) {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-      syncTimerRef.current = setTimeout(() => onSaveDojRequest(updatedTarget), 450);
-    }
+    if (!updatedTarget) return;
+    saveRequests(next, updatedTarget, immediate);
   };
 
   const handleUpdateActiveReq = (field, value, immediate = false) => {
     if (!activeReq) return;
-    let updatedItem = null;
-    const next = requests.map(r => {
-      if (r.id !== activeReq.id) return r;
-      if (field === "leadAgent" && r.reportText) {
-        updatedItem = {
-          ...r,
-          leadAgent: value,
-          reportText: syncSigningAgentInText(r.reportText, value)
-        };
-        return updatedItem;
-      }
-      updatedItem = { ...r, [field]: value };
-      return updatedItem;
-    });
-    saveRequests(next, updatedItem, immediate);
+    handlePatchRequestById(activeReq.id, { [field]: value }, immediate);
   };
 
   const handleCreateRequest = (e) => {
@@ -361,7 +503,7 @@ export default function DojRequestsView({
       reportText
     };
 
-    const next = [created, ...requests];
+    const next = [created, ...requestsRef.current];
     saveRequests(next, created, true);
     setActiveReqId(created.id);
     setShowNewModal(false);
@@ -421,13 +563,13 @@ export default function DojRequestsView({
       reportText: generated
     };
 
-    const next = [created, ...requests];
+    const next = [created, ...requestsRef.current];
     saveRequests(next, created, true);
     setActiveReqId(created.id);
     setSubView("dossiers");
   };
 
-  const handleApplyTemplateToActive = (tplId) => {
+  const handleApplyTemplateToActive = (tplId, updateTemplateId = false) => {
     if (!activeReq) return;
     const tpl = DOJ_TEMPLATES.find(t => t.id === tplId);
     if (!tpl) return;
@@ -446,11 +588,21 @@ export default function DojRequestsView({
       heure: h || new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
       exhibits: activeReq.exhibits || []
     });
-    handleUpdateActiveReq("reportText", regenerated);
+    handlePatchRequestById(activeReq.id, {
+      ...(updateTemplateId ? { templateId: tplId } : {}),
+      reportText: regenerated
+    });
   };
 
   const handleDeleteRequest = (id) => {
-    const next = requests.filter(r => r.id !== id);
+    const existingTimer = timersByIdRef.current.get(id);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      timersByIdRef.current.delete(id);
+    }
+    pendingPayloadByIdRef.current.delete(id);
+    deletedIdsRef.current.add(id);
+    const next = requestsRef.current.filter(r => r.id !== id);
     if (isServerSynced && onDeleteDojRequest) {
       onDeleteDojRequest(id);
     }
@@ -651,7 +803,7 @@ export default function DojRequestsView({
         </div>
       </div>
 
-      {storageWarning && (
+      {(storageWarning || syncError) && (
         <div
           style={{
             padding: "10px 16px",
@@ -664,7 +816,7 @@ export default function DojRequestsView({
           }}
         >
           <i className="fas fa-triangle-exclamation" style={{ marginRight: 8 }}></i>
-          {storageWarning}
+          {syncError || storageWarning}
         </div>
       )}
 
@@ -904,7 +1056,7 @@ export default function DojRequestsView({
 
           {/* RIGHT WORKSPACE: METADATA + PHOTO EVIDENCE + EDITABLE DOJ REQUEST */}
           {activeReq ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <div ref={editorWorkspaceRef} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               {/* BANDEAU DÉCISION / RETOUR DU DOJ */}
               {activeReq.status && activeReq.status !== "draft" && (
                 <div
@@ -969,7 +1121,7 @@ export default function DojRequestsView({
                         type="button"
                         className="btn btn-sm btn-outline"
                         disabled={savingToServer}
-                        onClick={() => saveRequests(requests, activeReq, true)}
+                        onClick={() => saveRequests(requestsRef.current, activeReq, true)}
                       >
                         <i className={`fas fa-${savingToServer ? "spinner fa-spin" : "floppy-disk"}`}></i> Enregistrer
                       </button>
@@ -1487,8 +1639,7 @@ export default function DojRequestsView({
                       style={{ width: 280, padding: "5px 10px", fontSize: 13 }}
                       value={activeReq.templateId || ""}
                       onChange={e => {
-                        handleUpdateActiveReq("templateId", e.target.value);
-                        handleApplyTemplateToActive(e.target.value);
+                        handleApplyTemplateToActive(e.target.value, true);
                       }}
                     >
                       {DOJ_TEMPLATES.map(t => (

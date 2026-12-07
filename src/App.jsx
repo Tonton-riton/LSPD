@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   DEFAULT_FORMULA_CONFIG,
   INITIAL_INFRACTIONS,
@@ -87,6 +87,47 @@ function getInitialSheetSampleRows(aggravantes) {
       avocat: false
     }
   ];
+}
+
+function sameReportsList(prev, next) {
+  if (!Array.isArray(prev) || !Array.isArray(next) || prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i++) {
+    const a = prev[i];
+    const b = next[i];
+    if (
+      a.id !== b.id ||
+      a.updatedAt !== b.updatedAt ||
+      a.dojStatus !== b.dojStatus ||
+      a.dojReviewedAt !== b.dojReviewedAt ||
+      a.dojComment !== b.dojComment ||
+      a.commandVisa !== b.commandVisa ||
+      a.reportText !== b.reportText
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameDojRequestsList(prev, next) {
+  if (!Array.isArray(prev) || !Array.isArray(next) || prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i++) {
+    const a = prev[i];
+    const b = next[i];
+    if (
+      a.id !== b.id ||
+      a.updatedAt !== b.updatedAt ||
+      a.status !== b.status ||
+      a.dojReviewedAt !== b.dojReviewedAt ||
+      a.dojComment !== b.dojComment ||
+      a.commandVisa !== b.commandVisa ||
+      a.reportText !== b.reportText ||
+      (a.exhibits?.length || 0) !== (b.exhibits?.length || 0)
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export default function App() {
@@ -183,6 +224,11 @@ export default function App() {
     }
   });
 
+  const reportsMutationSeqRef = useRef(0);
+  const dojMutationSeqRef = useRef(0);
+  const reportSaveSeqByIdRef = useRef(new Map());
+  const dojSaveSeqByIdRef = useRef(new Map());
+
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3500);
@@ -191,6 +237,8 @@ export default function App() {
   const refreshSharedData = useCallback(async () => {
     if (!serverOnline || !getAuthToken()) return;
     if (typeof document !== "undefined" && document.hidden) return;
+    const repSeqAtStart = reportsMutationSeqRef.current;
+    const dojSeqAtStart = dojMutationSeqRef.current;
     try {
       const [repRes, dojRes, meRes] = await Promise.all([
         apiListReports(),
@@ -218,8 +266,12 @@ export default function App() {
           return meRes.user;
         });
       }
-      if (Array.isArray(repRes.reports)) setReports(repRes.reports);
-      if (Array.isArray(dojRes.requests)) setDojRequests(dojRes.requests);
+      if (Array.isArray(repRes.reports) && reportsMutationSeqRef.current === repSeqAtStart) {
+        setReports(prev => (sameReportsList(prev, repRes.reports) ? prev : repRes.reports));
+      }
+      if (Array.isArray(dojRes.requests) && dojMutationSeqRef.current === dojSeqAtStart) {
+        setDojRequests(prev => (sameDojRequestsList(prev, dojRes.requests) ? prev : dojRes.requests));
+      }
     } catch {
       // ignore transient network errors
     }
@@ -388,12 +440,20 @@ export default function App() {
   // --- Shared Reports CRUD ---
   const handleSaveReport = async (reportPayload) => {
     if (serverOnline && currentUser) {
+      reportsMutationSeqRef.current += 1;
+      const key = reportPayload.id || "__new__";
+      const mySeq = (reportSaveSeqByIdRef.current.get(key) || 0) + 1;
+      reportSaveSeqByIdRef.current.set(key, mySeq);
+
       const res = await apiSaveReport(reportPayload);
       const saved = res.report;
-      setReports(prev => {
-        const exists = prev.some(r => r.id === saved.id);
-        return exists ? prev.map(r => (r.id === saved.id ? saved : r)) : [saved, ...prev];
-      });
+      reportsMutationSeqRef.current += 1;
+      if (reportSaveSeqByIdRef.current.get(key) === mySeq) {
+        setReports(prev => {
+          const exists = prev.some(r => r.id === saved.id);
+          return exists ? prev.map(r => (r.id === saved.id ? saved : r)) : [saved, ...prev];
+        });
+      }
       if (reportPayload.dojStatus === "submitted") {
         showToast(`Rapport ${saved.reportNumber} transféré au DOJ pour validation !`);
       } else {
@@ -420,12 +480,14 @@ export default function App() {
 
   const handleDeleteReport = async (id) => {
     if (serverOnline && currentUser) {
+      reportsMutationSeqRef.current += 1;
       try {
         await apiDeleteReport(id);
       } catch (err) {
         showToast(err.message || "Suppression impossible.");
         return;
       }
+      reportsMutationSeqRef.current += 1;
     }
     setReports(prev => {
       const next = prev.filter(r => r.id !== id);
@@ -437,8 +499,10 @@ export default function App() {
 
   const handleReviewReport = async (id, { dojStatus, dojComment }) => {
     if (serverOnline && currentUser) {
+      reportsMutationSeqRef.current += 1;
       const res = await apiReviewReport(id, { dojStatus, dojComment });
       const updated = res.report;
+      reportsMutationSeqRef.current += 1;
       setReports(prev => prev.map(r => (r.id === id ? updated : r)));
       showToast(`Décision DOJ enregistrée sur le rapport ${updated.reportNumber}.`);
       return updated;
@@ -461,15 +525,23 @@ export default function App() {
   };
 
   // --- Shared DOJ Requests CRUD ---
-  const handleSaveDojRequest = async (reqPayload) => {
+  const handleSaveDojRequest = async (reqPayload, { notify = false } = {}) => {
     if (serverOnline && currentUser) {
+      dojMutationSeqRef.current += 1;
+      const key = reqPayload.id || "__new__";
+      const mySeq = (dojSaveSeqByIdRef.current.get(key) || 0) + 1;
+      dojSaveSeqByIdRef.current.set(key, mySeq);
+
       const res = await apiSaveDojRequest(reqPayload);
       const saved = res.request;
-      setDojRequests(prev => {
-        const exists = prev.some(r => r.id === saved.id);
-        return exists ? prev.map(r => (r.id === saved.id ? saved : r)) : [saved, ...prev];
-      });
-      if (reqPayload.status === "submitted") {
+      dojMutationSeqRef.current += 1;
+      if (dojSaveSeqByIdRef.current.get(key) === mySeq) {
+        setDojRequests(prev => {
+          const exists = prev.some(r => r.id === saved.id);
+          return exists ? prev.map(r => (r.id === saved.id ? saved : r)) : [saved, ...prev];
+        });
+      }
+      if (notify && reqPayload.status === "submitted") {
         showToast(`Demande ${saved.requestNumber} transférée au DOJ !`);
       }
       return saved;
@@ -479,12 +551,14 @@ export default function App() {
 
   const handleDeleteDojRequest = async (id) => {
     if (serverOnline && currentUser) {
+      dojMutationSeqRef.current += 1;
       try {
         await apiDeleteDojRequest(id);
       } catch (err) {
         showToast(err.message || "Suppression impossible.");
         return;
       }
+      dojMutationSeqRef.current += 1;
     }
     setDojRequests(prev => prev.filter(r => r.id !== id));
     showToast("Demande DOJ supprimée.");
@@ -492,8 +566,10 @@ export default function App() {
 
   const handleReviewDojRequest = async (id, { status, dojComment }) => {
     if (serverOnline && currentUser) {
+      dojMutationSeqRef.current += 1;
       const res = await apiReviewDojRequest(id, { status, dojComment });
       const updated = res.request;
+      dojMutationSeqRef.current += 1;
       setDojRequests(prev => prev.map(r => (r.id === id ? updated : r)));
       showToast(`Décision DOJ enregistrée sur ${updated.requestNumber}.`);
       return updated;
