@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { formatMinutesToHours } from "../utils/formulaEngine";
-import { LSPD_TEMPLATES } from "../data/lspdTemplates";
+import { LSPD_TEMPLATES, LSPD_TEMPLATE_GROUPS } from "../data/lspdTemplates";
 import { buildArrestReportText } from "../utils/buildArrestReportText";
 import { syncSigningAgentInText } from "../utils/generatePrintableReport";
 import { LSPD_LOGO_DATA_URL } from "../assets/lspdLogo";
@@ -787,8 +787,12 @@ export default function ReportsView({
                     onChange={e => handleRegenerateText(e.target.value)}
                   >
                     <option value="standard">Rapport d'Arrestation LSPD Standard (Art. 117-5 & 123)</option>
-                    {LSPD_TEMPLATES.map(t => (
-                      <option key={t.id} value={t.id}>[{t.category}] {t.title}</option>
+                    {LSPD_TEMPLATE_GROUPS.filter(g => g.id !== "ALL").map(g => (
+                      <optgroup key={g.id} label={g.label}>
+                        {LSPD_TEMPLATES.filter(t => t.group === g.id).map(t => (
+                          <option key={t.id} value={t.id}>[{t.category}] {t.title}</option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
 

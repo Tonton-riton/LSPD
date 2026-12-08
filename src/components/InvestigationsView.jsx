@@ -111,12 +111,12 @@ export default function InvestigationsView({
   const [showNewModal, setShowNewModal] = useState(false);
   const [newForm, setNewForm] = useState({
     templateId: LSPD_TEMPLATES[0].id,
-    caseNumber: `LSPD-BRQ-2026-${String(Math.floor(100 + Math.random() * 899))}`,
+    caseNumber: `LSPD-OP-2026-${String(Math.floor(100 + Math.random() * 899))}`,
     title: "",
     leadAgent: meta?.agent || "16 | Vance Winchester",
-    division: "Patrouille / Intervention LSPD",
+    division: LSPD_TEMPLATES[0].defaultDivision || "SWAT / Command Staff / Detective Bureau",
     status: "in_progress",
-    priority: "high",
+    priority: LSPD_TEMPLATES[0].defaultPriority || "critical",
     targetName: "",
     targetGroup: "",
     location: "Los Santos"
@@ -214,12 +214,12 @@ export default function InvestigationsView({
     setSubView("dossiers");
     setNewForm({
       templateId: LSPD_TEMPLATES[0].id,
-      caseNumber: `LSPD-BRQ-2026-${String(Math.floor(100 + Math.random() * 899))}`,
+      caseNumber: `LSPD-OP-2026-${String(Math.floor(100 + Math.random() * 899))}`,
       title: "",
       leadAgent: meta?.agent || "16 | Vance Winchester",
-      division: "Patrouille / Intervention LSPD",
+      division: LSPD_TEMPLATES[0].defaultDivision || "SWAT / Command Staff / Detective Bureau",
       status: "in_progress",
-      priority: "high",
+      priority: LSPD_TEMPLATES[0].defaultPriority || "critical",
       targetName: "",
       targetGroup: "",
       location: "Los Santos"
@@ -374,7 +374,7 @@ export default function InvestigationsView({
               className={`btn ${subView === "templates" ? "btn-primary" : "btn-outline"}`}
               onClick={() => setSubView("templates")}
             >
-              <i className="fas fa-file-signature"></i> Templates Braquages, Interventions & Enquêtes ({LSPD_TEMPLATES.length})
+              <i className="fas fa-file-signature"></i> Templates Opérations, Braquages & Enquêtes ({LSPD_TEMPLATES.length})
             </button>
             <button
               type="button"
@@ -395,7 +395,7 @@ export default function InvestigationsView({
         </div>
       </div>
 
-      {/* VIEW 1: BIBLIOTHÈQUE DES 16 TEMPLATES LSPD (BRAQUAGES, INTERVENTIONS, DB, MANDATS) */}
+      {/* VIEW 1: BIBLIOTHÈQUE DES TEMPLATES LSPD (OPÉRATIONS, DESCENTES, PERQUISITIONS, BRAQUAGES, INTERVENTIONS, DB, MANDATS) */}
       {subView === "templates" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Filter bar */}
@@ -405,7 +405,7 @@ export default function InvestigationsView({
                 type="text"
                 className="input"
                 style={{ flex: "1 1 260px" }}
-                placeholder="Rechercher un template (ex: Braquage, Fleeca, Pacific, Supérette, Fusillade, Poursuite, Deal, Mandat)..."
+                placeholder="Rechercher un template (ex: Opération, Descente, Raid, Perquisition, Coup de filet, Braquage, Fusillade, Mandat)..."
                 value={templateSearch}
                 onChange={e => setTemplateSearch(e.target.value)}
               />
@@ -935,10 +935,14 @@ export default function InvestigationsView({
                         handleApplyTemplateToActiveCase(e.target.value);
                       }}
                     >
-                      {LSPD_TEMPLATES.map(t => (
-                        <option key={t.id} value={t.id}>
-                          [{t.category}] {t.title}
-                        </option>
+                      {LSPD_TEMPLATE_GROUPS.filter(g => g.id !== "ALL").map(g => (
+                        <optgroup key={g.id} label={g.label}>
+                          {LSPD_TEMPLATES.filter(t => t.group === g.id).map(t => (
+                            <option key={t.id} value={t.id}>
+                              [{t.category}] {t.title}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
 
@@ -1048,7 +1052,7 @@ export default function InvestigationsView({
           <div className="card" style={{ maxWidth: 660, width: "100%" }} onClick={e => e.stopPropagation()}>
             <div className="card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h2>
-                <i className="fas fa-folder-plus"></i> Ouvrir un Nouveau Dossier (Braquage, Enquête, Mandat...)
+                <i className="fas fa-folder-plus"></i> Ouvrir un Nouveau Dossier (Opération, Descente, Perquisition, Braquage, Enquête...)
               </h2>
               <button className="btn btn-sm btn-outline" onClick={() => setShowNewModal(false)}>
                 Fermer
@@ -1070,10 +1074,14 @@ export default function InvestigationsView({
                       }));
                     }}
                   >
-                    {LSPD_TEMPLATES.map(t => (
-                      <option key={t.id} value={t.id}>
-                        [{t.category}] {t.title}
-                      </option>
+                    {LSPD_TEMPLATE_GROUPS.filter(g => g.id !== "ALL").map(g => (
+                      <optgroup key={g.id} label={g.label}>
+                        {LSPD_TEMPLATES.filter(t => t.group === g.id).map(t => (
+                          <option key={t.id} value={t.id}>
+                            [{t.category}] {t.title}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </div>
@@ -1089,10 +1097,10 @@ export default function InvestigationsView({
                     />
                   </div>
                   <div className="form-group" style={{ flex: 1.8 }}>
-                    <label>Intitulé de l'Affaire / Braquage</label>
+                    <label>Intitulé de l'Opération / Affaire</label>
                     <input
                       type="text"
-                      placeholder="Ex: Braquage Fleeca Hawick / Supérette Strawberry..."
+                      placeholder="Ex: Opération Descente QG / Perquisition Entrepôt / Braquage Fleeca..."
                       value={newForm.title}
                       onChange={e => setNewForm(p => ({ ...p, title: e.target.value }))}
                       required

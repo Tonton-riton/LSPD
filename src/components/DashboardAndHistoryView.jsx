@@ -3,6 +3,8 @@ import { formatMinutesToHours } from "../utils/formulaEngine";
 import { getCategoryBadgeClass } from "./CalculatorView";
 import PrintReportModal from "./PrintReportModal";
 import { syncSigningAgentInText } from "../utils/generatePrintableReport";
+import { LSPD_TEMPLATES } from "../data/lspdTemplates";
+import { DOJ_TEMPLATES } from "../data/dojTemplates";
 
 function buildFallbackReportFromArchive(item) {
   const charges = (item.rowsSnapshot || [])
@@ -158,7 +160,7 @@ export default function DashboardAndHistoryView({
               </div>
               <div className="stat-info">
                 <h3>Templates & Dossiers LSPD</h3>
-                <div className="stat-value">16 Templates</div>
+                <div className="stat-value">{LSPD_TEMPLATES.length} Templates</div>
               </div>
             </div>
 
@@ -223,7 +225,7 @@ export default function DashboardAndHistoryView({
             <div className="weapon-card" style={{ cursor: "pointer" }} onClick={() => onNavigate("doj-requests")}>
               <div className="weapon-card-top">
                 <div className="weapon-name">Demandes DOJ & Descentes</div>
-                <span className="weapon-badge badge-sniper">10 Templates + Preuves</span>
+                <span className="weapon-badge badge-sniper">{DOJ_TEMPLATES.length} Templates + Preuves</span>
               </div>
               <div className="weapon-desc">
                 Rédiger vos demandes de descente (Raid QG), perquisitions, mandats d'arrêt, écoutes, joindre des preuves photos et imprimer en jeu.
@@ -239,7 +241,7 @@ export default function DashboardAndHistoryView({
                 <span className="weapon-badge badge-sniper">Detective Bureau</span>
               </div>
               <div className="weapon-desc">
-                Gérer les dossiers d'enquête LSPD (suspects, preuves, scellés) et utiliser les 16 templates officiels (Braquages, Interventions, Enquête, Mandats, Scellés).
+                Gérer les dossiers d'enquête LSPD (suspects, preuves, scellés) et utiliser les {LSPD_TEMPLATES.length} templates officiels (Opérations, Descentes, Perquisitions, Braquages, Interventions, Enquêtes, Mandats, Scellés).
               </div>
               <button className="btn btn-primary btn-sm">
                 <i className="fas fa-user-secret"></i> Voir les dossiers & templates

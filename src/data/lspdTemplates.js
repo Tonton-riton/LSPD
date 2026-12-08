@@ -1,10 +1,12 @@
-// Bibliothèque complète des 16 Templates Officiels LSPD & DOJ (San Andreas)
-// Inclut les templates de terrain : Braquages (Supérette/ATM, Fleeca, Bijouterie, Fourgon, Pacific Bank),
-// Course-poursuite, Fusillade (10-71), Stupéfiants, Kidnapping / Prise d'otage, Contrôle Routier, Fin de service,
-// ainsi que les templates Detective Bureau & DOJ (Enquête, Interrogatoire, Mandats, BOLO, Plainte, Scellés, GND).
+// Bibliothèque complète des Templates Officiels LSPD & DOJ (San Andreas)
+// Inclut les templates d'Opérations Spéciales (Descente / Raid, Perquisition, Coup de filet, Démantèlement, Sécurisation/Barrage, OPORD),
+// Braquages (Supérette/ATM, Fleeca, Bijouterie, Fourgon, Pacific Bank, Cambriolage),
+// Interventions terrain (Course-poursuite, Fusillade 10-71, Stupéfiants, Kidnapping / Prise d'otage, Contrôle Routier, Fin de service),
+// ainsi que les templates Detective Bureau & DOJ (Enquête, Filature GND, Interrogatoire, Mandats, BOLO, Plainte, Scellés).
 
 export const LSPD_TEMPLATE_GROUPS = [
   { id: "ALL", label: "Tous les templates" },
+  { id: "operation", label: "Opérations, Descentes & Perquisitions" },
   { id: "braquage", label: "Braquages (Art. 403)" },
   { id: "intervention", label: "Interventions Terrain" },
   { id: "enquete", label: "Detective Bureau & GND" },
@@ -12,6 +14,314 @@ export const LSPD_TEMPLATE_GROUPS = [
 ];
 
 export const LSPD_TEMPLATES = [
+  // =========================================================================
+  // 0. OPÉRATIONS SPÉCIALES, DESCENTES, PERQUISITIONS & BRIEFINGS (SWAT / DB / LSPD)
+  // =========================================================================
+  {
+    id: "tpl_operation_descente_raid",
+    group: "operation",
+    title: "Rapport d'Opération — Descente / Raid Tactique (SWAT / LSPD)",
+    category: "Descente / Raid",
+    icon: "person-rifle",
+    badgeClass: "cat-crime",
+    description: "Compte-rendu complet d'opération spéciale / descente coordonnée (SWAT, LSPD, Air-One) sur un QG de gang, entrepôt, planque armée ou propriété.",
+    defaultPriority: "critical",
+    defaultDivision: "SWAT / Command Staff / Detective Bureau",
+    presetOffenses: [
+      { infractionId: "ART602", aggKeyword: null },
+      { infractionId: "ART701_3_2", aggKeyword: null }
+    ],
+    generateContent: ({ caseNumber, title, agent, targetName, targetGroup, location, date, heure, extraChargesBlock }) =>
+`╔══════════════════════════════════════════════════════════════════╗
+     LSPD & SWAT — RAPPORT D'OPÉRATION SPÉCIALE (DESCENTE / RAID)
+     DOSSIER N° : ${caseNumber || "LSPD-OP-2026-001"} • ART. 151, 158, 162 & 163
+╚══════════════════════════════════════════════════════════════════╝
+
+[1. IDENTIFICATION & CADRE LÉGAL DE L'OPÉRATION]
+• Nom de code de l'opération   : ${title || "OPÉRATION DESCENTE / RAID LSPD"}
+• Date & Plage horaire         : ${date} — Début : ${heure} | Fin : __:__
+• Nature de l'opération        : [X] Descente QG / Gang   [ ] Raid Entrepôt / Planque   [ ] Assaut Armé   [ ] Op. Conjointe DOJ
+• Cadre légal d'engagement     : [X] Mandat DOJ (Art. 151 / 158 / 162)   [ ] Flagrant délit / Danger immédiat (Art. 143)
+• Réf. Mandat & Magistrat      : [N° Mandat DOJ — Signé par Juge / Procureur ________________]
+• Officier rédacteur           : ${agent || "16 | Vance Winchester"}
+• Commandant d'opération (OP)  : ${agent || "16 | Vance Winchester"}
+
+[2. DISPOSITIF TACTIQUE & UNITÉS ENGAGÉES]
+• Équipe d'assaut (SWAT/Metro) : [Lister les opérateurs / indicatifs SWAT engagés]
+• Périmètre & Bouclage (LSPD)  : [Lister les unités Patrouille / Interceptor sur les axes]
+• Soutien aérien / Observation : [Air-One / Équipe de reconnaissance & couverture]
+• Enquête & Scellés (DB / GND) : [Détectives chargés de la perquisition et des scellés]
+• Soutien médical (EMS)        : [Unité(s) EMS positionnée(s) en zone tampon]
+
+[3. CIBLES, LIEU VISÉ & CHRONOLOGIE D'EXÉCUTION]
+• Organisation / Gang visé     : ${targetGroup || "Nom du gang / organisation criminelle"}
+• Cible(s) principale(s)       : ${targetName || "Dirigeants / Membres visés"}
+• Adresse & Zone d'opération   : ${location || "Adresse exacte, QG, entrepôt, garage et annexes"}
+• Phase 1 — Mise en place      : Briefing tactique, vérification des équipements et bouclage complet du secteur.
+• Phase 2 — Entrée & Assaut    : [Annonce LSPD / Sommations / Ouverture forcée Art. 162-3 / Progression tactique]
+• Phase 3 — Sécurisation       : [Neutralisation des menaces, menottage des individus présents, contrôle des pièces]
+• Phase 4 — Fouille & Levée    : [Perquisition intégrale du site, mise sous scellés et extraction vers le poste]
+
+[4. BILAN HUMAIN, USAGE DE LA FORCE & INTERPELLATIONS]
+• Individus interpellés        : ${targetName || "Lister tous les suspects interpellés + statut rétention"}
+• Droits Miranda (Art. 123)    : Notifiés et compris pour l'ensemble des individus interpellés.
+• Usage de la force (Art. 162) : [ ] Sans tir   [ ] Force intermédiaire / Bélier / Flash   [ ] Usage arme à feu (Légitime défense)
+• Bilan médical (EMS)          :
+  - Agents LSPD / SWAT         : [Aucun blessé / Préciser matricules et soins]
+  - Civils / Tiers             : [Aucun blessé / Préciser]
+  - Suspects                   : [Indemnes / Blessés pris en charge EMS]
+
+[5. INVENTAIRE DES SAISIES & SCELLÉS (ART. 146-148)]
+• Armes & Munitions saisies    : [Modèles, Catégories A/B/C/D, numéros de série, chargeurs]
+• Stupéfiants & Matériel       : [Substances, nombre exact de pochons / poids, balances, labo]
+• Fonds & Biens de valeur      : [Argent liquide / sale saisi, bijoux, objets volés]
+• Véhicules saisis / Fourrière : [Modèles, couleurs, plaques d'immatriculation]
+• Preuves numériques / Docs    : [Téléphones, caméras CCTV, registres, photos de scène]
+
+[6. DÉBRIEFING, INCIDENTS & TRANSMISSION DOJ (ART. 163)]
+• Incidents / Dégradations     : [RAS / Porte forcée conformément au mandat Art. 162-3]
+• Transmission au Magistrat    : [X] Rapport d'exécution transmis au Procureur / Juge (Art. 163-3)
+${extraChargesBlock ? "\n" + extraChargesBlock : ""}
+Certifié conforme par : ${agent || "16 | Vance Winchester"} — Los Santos Police Department.`
+  },
+
+  {
+    id: "tpl_rapport_perquisition",
+    group: "operation",
+    title: "Rapport d'Opération — Perquisition (Domicile, Local Pro & Véhicule)",
+    category: "Perquisition",
+    icon: "door-open",
+    badgeClass: "cat-crime",
+    description: "Compte-rendu complet de perquisition conforme aux Art. 142 à 148 & 163 CPC : avec mandat DOJ ou exception sans mandat (flagrant délit, urgence), occupant, zones fouillées et scellés.",
+    defaultPriority: "high",
+    defaultDivision: "Detective Bureau / SWAT / LSPD",
+    generateContent: ({ caseNumber, title, agent, targetName, targetGroup, location, date, heure, extraChargesBlock }) =>
+`╔══════════════════════════════════════════════════════════════════╗
+     LSPD — RAPPORT D'OPÉRATION DE PERQUISITION (ART. 142-148 & 163)
+     DOSSIER N° : ${caseNumber || "LSPD-PERQ-2026-001"} • CODE DE PROCÉDURE CRIMINELLE
+╚══════════════════════════════════════════════════════════════════╝
+
+[1. CADRE JURIDIQUE DE LA PERQUISITION]
+• Date & Heure d'opération     : Le ${date} — Début : ${heure} | Fin : __:__
+• Officier rédacteur           : ${agent || "16 | Vance Winchester"}
+• Agents / Unités exécutants   : [Lister les agents LSPD / Détectives / SWAT présents]
+• Base légale (Art. 142 / 143) : [X] Mandat DOJ (Art. 142 & 158)   [ ] Consentement libre (Art. 143-1)   [ ] Flagrant délit (Art. 143-2)   [ ] Danger / Poursuite immédiate (Art. 143-3/4)
+• Réf. Mandat & Magistrat      : [N° Mandat — Délivré par Juge / Procureur ________________]
+• Motif si sans mandat (143-5) : [Sans objet si mandat / Sinon justifier l'urgence ayant rendu le mandat impossible]
+
+[2. LIEU VISÉ & PRÉSENCE DE L'OCCUPANT (ART. 144 & 145)]
+• Propriétaire / Occupant visé : ${targetName || "Nom & Prénom du mis en cause"} ${targetGroup ? `(${targetGroup})` : ""}
+• Type de lieu perquisitionné  : [X] Domicile / Appartement   [ ] Entrepôt / Garage   [ ] Local Pro / Entreprise (Art. 144)   [ ] Véhicule(s) / Coffres (Art. 140)
+• Désignation exacte du lieu   : ${location || "Adresse complète, n° d'appartement, local ou plaque véhicule"}
+• Présence lors de l'acte (145): [X] Occupant / Propriétaire présent   [ ] Représentant / Témoin   [ ] Absent (Exécution autorisée Art. 145-2)
+• Secret professionnel (144-2) : [X] Non applicable   [ ] Profession protégée — Saisie strictement limitée à l'enquête
+
+[3. DÉROULEMENT DES OPÉRATIONS DE FOUILLE]
+• Conditions d'accès aux lieux : [Présentation du mandat (Art. 162-2), remise des clés ou ouverture forcée proportionnée (Art. 162-3)]
+• Sécurisation du périmètre    : [Conformément à l'Art. 145-3, accès sécurisés et personnes présentes éloignées]
+• Zones & espaces inspectés    : [Pièces principales, coffres-forts, placards, réserves, garage, boîtes à gants et coffres de véhicules]
+• Constatations sur place      : [Décrire les traces, caches aménagées, état des lieux avant/après et photographies réalisées]
+
+[4. INVENTAIRE DES SCELLÉS & CHAÎNE DE CONSERVATION (ART. 146-148)]
+• Scellé #01 — Armes/Munitions : [Modèles, Cat. A/B/C/D, numéros de série, pièce/emplacement de découverte]
+• Scellé #02 — Stupéfiants     : [Nature, quantité exacte de pochons/poids, matériel de conditionnement]
+• Scellé #03 — Fonds & Docs    : [Argent liquide/sale, registres comptables, téléphones, supports numériques, CCTV]
+• Scellé #04 — Découvertes     : [Objets illicites découverts fortuitement lors de la fouille régulière (Art. 146-3)]
+• Chaîne de conservation (148) : Scellés étiquetés, photographiés et transférés au coffre des scellés LSPD par ${agent || "16 | Vance Winchester"}.
+
+[5. INTERPELLATIONS, INCIDENTS & TRANSMISSION DOJ (ART. 163)]
+• Personnes interpellées       : ${targetName || "Aucune / Lister les individus interpellés sur place"}
+• Incidents éventuels          : [Aucun incident / Préciser toute résistance ou dégradation]
+• Transmission au Magistrat    : [X] Rapport versé à la procédure et transmis au Bureau du Procureur / Juge (Art. 163-3)
+${extraChargesBlock ? "\n" + extraChargesBlock : ""}
+Signé : ${agent || "16 | Vance Winchester"} — Los Santos Police Department.`
+  },
+
+  {
+    id: "tpl_operation_coup_de_filet",
+    group: "operation",
+    title: "Rapport d'Opération — Coup de Filet & Interpellation Ciblée (Art. 153)",
+    category: "Coup de Filet",
+    icon: "user-lock",
+    badgeClass: "cat-crime",
+    description: "Rapport d'opération planifiée d'interpellation à haut risque : exécution de mandat d'arrêt (Art. 153), souricière, capture de fugitif armé ou arrestation multiple.",
+    defaultPriority: "critical",
+    defaultDivision: "SWAT / Detective Bureau / Fugitive Task Force",
+    presetOffenses: [
+      { infractionId: "ART602", aggKeyword: null },
+      { infractionId: "ART301", aggKeyword: null }
+    ],
+    generateContent: ({ caseNumber, title, agent, targetName, targetGroup, location, date, heure, extraChargesBlock }) =>
+`╔══════════════════════════════════════════════════════════════════╗
+     LSPD — RAPPORT D'OPÉRATION : COUP DE FILET / INTERPELLATION
+     DOSSIER N° : ${caseNumber || "LSPD-CDF-2026-001"} • ART. 153, 155 & 162 CPC
+╚══════════════════════════════════════════════════════════════════╝
+
+[1. ORDRE DE MISSION & BASE LÉGALE]
+• Intitulé de l'opération      : ${title || "Opération Coup de Filet — Capture Cible Prioritaire"}
+• Date & Heure d'engagement    : ${date} à ${heure}
+• Officier rédacteur           : ${agent || "16 | Vance Winchester"}
+• Base légale d'interpellation : [X] Mandat d'arrêt (Art. 153)   [ ] Mandat d'amener (Art. 155)   [ ] BOLO Actif / Flagrant délit
+• Référence Mandat / BOLO      : [N° Mandat / BOLO — Magistrat signataire : ________________]
+• Unités engagées              : [Unités banalisées DB/GND, Patrouille, Interceptor, SWAT, Air-One]
+
+[2. CIBLE(S) VISÉE(S) & RENSEIGNEMENT PRÉALABLE]
+• Cible principale             : ${targetName || "Nom & Prénom du fugitif / suspect"}
+• Groupe / Affiliation         : ${targetGroup || "Organisation / Gang / Indépendant"}
+• Secteur d'interception       : ${location || "Zone de repérage / Lieu d'arrestation"}
+• Profil & Menace évaluée      : [Individu réputé armé, véhicules connus, complices susceptibles d'être présents]
+
+[3. DÉROULEMENT TACTIQUE DE L'INTERCEPTION]
+• Phase 1 — Repérage/Filature  : [Localisation visuelle confirmée, mise en place discrète de la souricière / encerclement]
+• Phase 2 — Top d'intervention : [Déclenchement synchronisé, blocage des véhicules, sommations LSPD]
+• Phase 3 — Interpellation     : [Réaction de la cible : reddition / fuite / rébellion, usage proportionné de la force Art. 162-3]
+
+[4. BILAN DES ARRESTATIONS, SAISIES & SUIVI]
+• Suspects interpellés         : ${targetName || "Identités complètes + vérification d'identité"}
+• Individus en fuite (si tout) : [Aucun / Signalement et BOLO immédiatement diffusé]
+• Droits Miranda & Rétention   : Lus et compris (Art. 123) — Placement en rétention judiciaire et avis Procureur.
+• Objets & Véhicules saisis    : [Armes sur personne, téléphones, véhicules immobilisés/fourrière]
+• Bilan médical EMS            : [RAS / Préciser tout soin prodigué]
+${extraChargesBlock ? "\n" + extraChargesBlock : ""}
+Signé : ${agent || "16 | Vance Winchester"} — Los Santos Police Department.`
+  },
+
+  {
+    id: "tpl_operation_demantelement_trafic",
+    group: "operation",
+    title: "Rapport d'Opération — Démantèlement Trafic (Armes / Stupéfiants / Labo)",
+    category: "Op. Anti-Trafic",
+    icon: "shield-halved",
+    badgeClass: "cat-delit-majeur",
+    description: "Rapport d'opération coordonnée GND / Detective Bureau pour démantèlement de laboratoire clandestin, dépôt d'armes, réseau de stupéfiants ou livraison illicite.",
+    defaultPriority: "high",
+    defaultDivision: "Gang & Narcotics Division (GND) / SWAT",
+    presetOffenses: [
+      { infractionId: "ART802_TRAFIC", aggKeyword: null },
+      { infractionId: "ART702", aggKeyword: null }
+    ],
+    generateContent: ({ caseNumber, title, agent, targetName, targetGroup, location, date, heure, extraChargesBlock }) =>
+`╔══════════════════════════════════════════════════════════════════╗
+     LSPD / GND — RAPPORT D'OPÉRATION DE DÉMANTÈLEMENT (TRAFIC)
+     DOSSIER N° : ${caseNumber || "LSPD-DMT-2026-001"} • ART. 702, 802 & 803
+╚══════════════════════════════════════════════════════════════════╝
+
+[1. SYNTHÈSE DE L'OPÉRATION ANTI-TRAFIC]
+• Nom de l'opération           : ${title || "Opération Démantèlement Réseau / Site Clandestin"}
+• Date & Heure d'opération     : ${date} à ${heure}
+• Nature du site / trafic      : [X] Laboratoire / Zone production   [ ] Dépôt d'armes (Art. 702)   [ ] Point de deal organisé (Art. 802)   [ ] Convoi / Livraison
+• Localisation précise         : ${location || "Secteur / Entrepôt / Zone rurale / Quartier"}
+• Officier rédacteur           : ${agent || "16 | Vance Winchester"}
+• Unités engagées              : [GND, Detective Bureau, SWAT, Patrouille, Air-One]
+• Cadre juridique              : [X] Suite enquête & Mandat DOJ   [ ] Flagrant délit constaté en surveillance
+
+[2. RÉSEAU VISÉ & INDIVIDUS INTERPELLÉS]
+• Organisation / Réseau        : ${targetGroup || "Nom du cartel / gang / réseau"}
+• Suspects interpellés & rôles : ${targetName || "Instigateur, revendeurs, guetteurs, transporteurs"}
+• Complices identifiés en fuite: [Aucun / Identités ou signalements transmis en BOLO]
+
+[3. DÉROULEMENT DE L'INTERVENTION & NEUTRALISATION]
+• Approche & Sécurisation      : [Observation préalable, bouclage des issues, irruption et sécurisation de la zone]
+• Constatations matérielles    : [Activité de conditionnement/fabrication en cours, transactions, stockage d'armes]
+• Photographies & Relevés      : [Clichés du site avant saisie, empreintes et relevés balistiques effectués]
+
+[4. BILAN QUANTITATIF DES SAISIES & SCELLÉS (ART. 146-148)]
+• Stupéfiants saisis           : [Substances exactes + nombre de pochons / grammes / plants saisis]
+• Armes & Munitions saisies    : [Modèles, Cat. A/B/C/D, numéros de série, caisses de munitions]
+• Argent sale & Flux financiers: [Liquide saisi, billets marqués, demande de gel d'avoirs DOJ Art. 159]
+• Matériel & Véhicules saisis  : [Balances, presses, matériel labo, téléphones jetables, véhicules saisis]
+${extraChargesBlock ? "\n" + extraChargesBlock : ""}
+Signé : ${agent || "16 | Vance Winchester"} — Gang & Narcotics Division (GND), LSPD.`
+  },
+
+  {
+    id: "tpl_operation_securisation_barrage",
+    group: "operation",
+    title: "Rapport d'Opération — Bouclage, Barrage Routier, Escorte & Sécurisation",
+    category: "Sécurisation / Escorte",
+    icon: "road-barrier",
+    badgeClass: "cat-delit-mineur",
+    description: "Compte-rendu d'opération coordonnée : barrage routier (check-point), bouclage de quartier, escorte pénitentiaire ou VIP (convoi) et sécurisation d'événement.",
+    defaultPriority: "medium",
+    defaultDivision: "Patrouille / Traffic / SWAT LSPD",
+    generateContent: ({ caseNumber, title, agent, targetName, location, date, heure, extraChargesBlock }) =>
+`╔══════════════════════════════════════════════════════════════════╗
+     LSPD — RAPPORT D'OPÉRATION : SÉCURISATION, BARRAGE & ESCORTE
+     DOSSIER N° : ${caseNumber || "LSPD-SEC-2026-001"}
+╚══════════════════════════════════════════════════════════════════╝
+
+[1. MISSION & PÉRIMÈTRE D'OPÉRATION]
+• Intitulé de la mission       : ${title || "Opération de Sécurisation / Contrôle de Zone / Escorte"}
+• Date & Plage horaire         : ${date} — Début : ${heure} | Levée : __:__
+• Type de dispositif           : [X] Barrage filtrant / Check-point   [ ] Bouclage de secteur   [ ] Escorte Détenu / Convoi VIP   [ ] Maintien de l'ordre
+• Zone / Itinéraire couvert    : ${location || "Axe routier / Quartier / Trajet Poste LSPD → Bolingbroke"}
+• Officier rédacteur           : ${agent || "16 | Vance Winchester"}
+• Effectifs & Moyens engagés   : [Patrouilles, Unités Traffic/Moto, Blindé SWAT, Air-One, Barrières/Herses]
+
+[2. EXÉCUTION DU DISPOSITIF & CONTRÔLES]
+• Personne / Convoi escorté    : ${targetName || "Sans objet / Identité du détenu ou VIP escorté"}
+• Volume de contrôles réalisés : [Nombre de véhicules contrôlés / Identités vérifiées]
+• Déroulement de l'opération   : [Mise en place signalisation, sécurisation des carrefours, points de passage et coordination radio]
+
+[3. INCIDENTS, INTERPELLATIONS & SAISIES]
+• Incidents constatés          : [RAS / Forçage de barrage, tentative d'embuscade, trouble à l'ordre public]
+• Interpellations réalisées    : [Aucune / Lister les individus interpellés et motifs]
+• Verbalisations & Saisies     : [Contraventions dressées, mises en fourrière, armes ou stupéfiants saisis]
+
+[4. CLÔTURE & RETOUR D'EXPÉRIENCE]
+• État des effectifs & matériel: [RAS — Véhicules et barrières restitués / Dégâts éventuels]
+• Observations / Recommandations: [Points d'amélioration pour les prochaines opérations de secteur]
+${extraChargesBlock ? "\n" + extraChargesBlock : ""}
+Signé : ${agent || "16 | Vance Winchester"} — Los Santos Police Department.`
+  },
+
+  {
+    id: "tpl_ordre_operation_tactique",
+    group: "operation",
+    title: "Ordre / Plan d'Opération Tactique (Briefing Pré-Descente / OPORD)",
+    category: "Plan d'Opération",
+    icon: "map-location-dot",
+    badgeClass: "cat-delit-majeur",
+    description: "Fiche de préparation et de briefing avant opération (descente, perquisition, escorte lourde) : objectifs, équipes, canaux radio, règles d'engagement (ROE) et plan de repli.",
+    defaultPriority: "high",
+    defaultDivision: "Command Staff / SWAT / Detective Bureau",
+    generateContent: ({ caseNumber, title, agent, targetName, targetGroup, location, date, heure }) =>
+`╔══════════════════════════════════════════════════════════════════╗
+     LSPD — ORDRE D'OPÉRATION TACTIQUE (BRIEFING / OPORD)
+     DOSSIER N° : ${caseNumber || "LSPD-OPORD-2026-001"} • DIFFUSION RESTREINTE
+╚══════════════════════════════════════════════════════════════════╝
+
+[1. SITUATION, OBJECTIF & CADRE LÉGAL]
+• Nom de code de l'opération   : ${title || "OPÉRATION [NOM DE CODE]"}
+• Date & Heure H prévues       : ${date} à ${heure}
+• Officier rédacteur           : ${agent || "16 | Vance Winchester"}
+• Cible & Organisation         : ${targetName || "Cible(s) identifiée(s)"} ${targetGroup ? `(${targetGroup})` : ""}
+• Objectif géographique        : ${location || "Adresse complète, accès, issues de secours et points hauts"}
+• Autorisation / Mandat DOJ    : [N° Mandat DOJ — Validité & Limites fixées (Art. 151 / 158 / 162)]
+• Menace estimée               : [Effectif hostile estimé, armement présumé Cat. A/B, présence possible de civils/otages]
+
+[2. ARTICULATION DES FORCES & RÔLES]
+• PC Commandement (OP)         : ${agent || "16 | Vance Winchester"} — Coordination globale & liaison DOJ
+• Équipe ALPHA (Assaut / SWAT) : [Chef d'équipe + opérateurs — Effraction, progression et neutralisation]
+• Équipe BRAVO (Périmètre)     : [Unités Patrouille / Interceptor — Bouclage axes, herses et interception fuite]
+• Équipe CHARLIE (Enquête/DB)  : [Détectives / GND — Perquisition méthodique, photos, scellés Art. 147]
+• Soutien AIR-ONE & EMS        : [Couverture aérienne + Ambulance EMS en zone tampon sécurisée]
+
+[3. PHASES D'EXÉCUTION]
+• Phase 1 — Rassemblement      : [Point de regroupement, heure briefing, dotation armement & gilets lourds]
+• Phase 2 — Approche & Bouclage: [Mise en place silencieuse du périmètre BRAVO et verrouillage des issues]
+• Phase 3 — Déclenchement (H)  : [Top radio, sommations légales, ouverture / entrée tactique ALPHA]
+• Phase 4 — Exploitation       : [Sécurisation des détenus, perquisition CHARLIE, transport poste & débriefing]
+
+[4. COMMUNICATIONS, RÈGLES D'ENGAGEMENT (ROE) & REPLI]
+• Fréquences Radio             : [Canal Tactique : ___ | Canal Périmètre : ___ | Canal EMS/DOJ : ___]
+• Mots de code radio           : [Top départ : "EXÉCUTION" | Zone claire : "CODE 4" | Urgence : "CODE 99"]
+• Règles d'engagement (ROE)    : Usage de la force strictement nécessaire et proportionné (Art. 162-3) ; priorité absolue à la préservation des vies.
+• Évacuation & Plan de repli   : [Point d'extraction EMS et itinéraire de repli sécurisé]
+
+Signé : ${agent || "16 | Vance Winchester"} — Commandement Opérationnel LSPD.`
+  },
+
   // =========================================================================
   // 1. BRAQUAGES (ART. 403 & CIRCONSTANCES AGGRAVANTES DU SHEET)
   // =========================================================================
@@ -719,36 +1029,5 @@ Signé : ${agent || "16 | Vance Winchester"} — LSPD.`
 3. AUTRES BIENS      : [Argent sale, Équipement gouvernemental, Véhicule]
 
 Certifié conforme par : ${agent || "16 | Vance Winchester"} — LSPD.`
-  },
-
-  {
-    id: "tpl_rapport_perquisition",
-    group: "doj",
-    title: "Rapport d'Exécution de Mandat & Perquisition (Art. 163)",
-    category: "Exécution Mandat",
-    icon: "door-open",
-    badgeClass: "cat-crime",
-    description: "Compte-rendu obligatoire après l'exécution d'un mandat de perquisition ou d'arrêt à transmettre au Procureur et au Juge.",
-    defaultPriority: "high",
-    defaultDivision: "SWAT / Detective Bureau",
-    generateContent: ({ caseNumber, title, agent, targetName, location, date, heure }) =>
-`╔══════════════════════════════════════════════════════════════════╗
-     LOS SANTOS POLICE DEPARTMENT — RAPPORT D'EXÉCUTION DE MANDAT
-     CONFORME À L'ARTICLE 163 DU CODE DE PROCÉDURE CRIMINELLE
-╚══════════════════════════════════════════════════════════════════╝
-
-[1. RÉFÉRENCES DU MANDAT EXÉCUTÉ]
-• Référence du rapport         : ${caseNumber || "LSPD-REM-2026-001"}
-• Nature du mandat             : [X] Mandat de Perquisition  [ ] Mandat d'Arrêt
-• Magistrat signataire         : Juge ________________ / Procureur ________________
-• Cible & Lieux visités        : ${targetName || "Cible"} — ${location || "Lieu perquisitionné"}
-
-[2. DÉROULEMENT & BILAN DES SAISIES]
-• Date & Heure d'intervention  : Le ${date} à ${heure}
-• Responsable d'opération      : ${agent || "16 | Vance Winchester"}
-• Personnes interpellées       : ${targetName || "Aucune / Lister les suspects"}
-• Inventaire des biens saisis  : [Lister les scellés saisis sur place]
-
-Signé : ${agent || "16 | Vance Winchester"} — LSPD.`
   }
 ];
